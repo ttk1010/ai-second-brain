@@ -11,6 +11,7 @@ non-zero only for a job that failed, so the Actions run shows red.
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -42,6 +43,9 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ValidationError, SettingsError) as exc:
         return _report(JobResult("failed", f"invalid request: {exc}"))
 
+    # Linking is the only job that never calls OpenAI.
+    if job.kind != "links" and not os.environ.get("OPENAI_API_KEY"):
+        return _report(JobResult("failed", "missing_openai_key"))
     runner = build_runner(job, settings)
     try:
         result = runner.run(job)

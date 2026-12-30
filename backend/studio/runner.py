@@ -5,7 +5,6 @@ This module only routes: every note is still produced by ``KnowledgePipeline``,
 the same as one made from the CLI.
 """
 
-import os
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import date
@@ -162,8 +161,6 @@ class JobRunner:
 
     def _check(self) -> JobResult:
         notes = len(VaultIndex.build(self.settings.vault_path).notes)
-        if not os.environ.get("OPENAI_API_KEY"):
-            return JobResult("failed", "missing_openai_key")
         return JobResult("done", f"ready ({notes} notes)")
 
     def _relative(self, path: Path | None) -> str:
