@@ -3,7 +3,9 @@
 Used by the asb-studio skill inside a Claude Code cloud session. Standard library
 only, except ``export``, which needs Pillow to shrink illustrations:
 
+    python3 scripts/studio_relay.py job saved.txt --id abc123 --out job.json
     python3 scripts/studio_relay.py submit job.json --vault ../asb-vault
+    python3 scripts/studio_relay.py wait <sha> --vault ../asb-vault
     uv run --no-project --with pillow --with pyyaml \
         python scripts/studio_relay.py export --vault ../asb-vault --known known.jsonl --out out
     python3 scripts/studio_relay.py attach --out out --uploads uploads.json
@@ -55,21 +57,42 @@ def gh(path: str, *args: str) -> str:
 # --- submit ---------------------------------------------------------------
 
 
+def take_job(saved: Path, job_id: str, out: Path) -> dict:
+    """Copy one request from saved ``db_get`` output to ``out``.
+
+    The request never has to pass through the assistant: its text is data.
+    """
+    for row in json_lines(saved):
+        data = row.get("data", row)
+        request = data.get("request") if isinstance(data, dict) else None
+        if isinstance(request, dict) and request.get("id") == job_id:
+            out.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+            return {"kind": request.get("kind"), "status": data.get("status")}
+    raise RuntimeError(f"request {job_id} is not in {saved}")
+
+
 def submit(vault: Path, job_file: Path, timeout: int) -> dict:
     """Push one request, wait for its run, and return the reported result."""
     job = json.loads(job_file.read_text(encoding="utf-8"))
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(job.get("id", ""))):
         raise RuntimeError("the job needs an id of letters, digits, - or _")
     branch = f"claude/asb-job-{job['id']}"
-    repo = re.sub(
-        r"^.*github\.com[/:]|^.*/git/|\.git$", "", git(vault, "remote", "get-url", "origin")
-    )
     if git(vault, "ls-remote", "origin", f"refs/heads/{branch}"):
         raise RuntimeError(f"request {job['id']} is already running")
 
     sha = _push_request(vault, branch, json.dumps(job, ensure_ascii=False, indent=1))
     print(f"submitted {branch} ({sha[:8]})", file=sys.stderr)
+    return wait(vault, sha, timeout)
+
+
+def wait(vault: Path, sha: str, timeout: int) -> dict:
+    """Return the result of a pushed request, or ``running`` when time is up."""
+    repo = re.sub(
+        r"^.*github\.com[/:]|^.*/git/|\.git$", "", git(vault, "remote", "get-url", "origin")
+    )
     run = _wait(repo, sha, timeout)
+    if run is None:
+        return {"status": "running", "sha": sha}
     jobs = json.loads(gh(f"repos/{repo}/actions/runs/{run['id']}/jobs"))["jobs"]
     log = gh(f"repos/{repo}/actions/jobs/{jobs[0]['id']}/logs") if jobs else ""
     result = parse_result(log)
@@ -111,7 +134,7 @@ def _push_request(vault: Path, branch: str, body: str) -> str:
     return sha
 
 
-def _wait(repo: str, sha: str, timeout: int) -> dict:
+def _wait(repo: str, sha: str, timeout: int) -> dict | None:
     start = time.monotonic()
     while time.monotonic() - start < timeout:
         runs = json.loads(gh(f"repos/{repo}/actions/runs?head_sha={sha}"))["workflow_runs"]
@@ -120,7 +143,7 @@ def _wait(repo: str, sha: str, timeout: int) -> dict:
         if not runs and time.monotonic() - start > 120:
             raise RuntimeError("GitHub Actions did not start (is Actions enabled for the vault?)")
         time.sleep(6)
-    raise RuntimeError("timed out waiting for GitHub Actions")
+    return None
 
 
 def parse_result(log: str) -> dict | None:
@@ -155,8 +178,10 @@ def read_notes(vault: Path) -> dict[str, dict]:
             except yaml.YAMLError:
                 print(f"unreadable frontmatter: {relative}", file=sys.stderr)
         key = str(front.get("id") or "")
-        if not re.fullmatch(r"[0-9a-f-]{8,64}", key) or key in notes:
-            key = hashlib.sha1(relative.encode()).hexdigest()
+        # Short ids and file names: the assistant has to copy them by hand.
+        key = hashlib.sha1((key or relative).encode()).hexdigest()[:10]
+        if key in notes:
+            key = hashlib.sha1(relative.encode()).hexdigest()[:10]
         images = []
         for ref in dict.fromkeys(EMBED.findall(body)):
             file = vault / ref
@@ -204,34 +229,44 @@ def plan_export(notes: dict[str, dict], known: dict[str, dict]) -> tuple[dict, d
     return writes, uploads, gone
 
 
+def json_lines(path: Path) -> list[dict]:
+    """The JSON objects of saved tool output, skipping the lines around them."""
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
 def load_known(path: Path | None) -> dict[str, dict]:
     """Read documents saved by ``db_list`` (one JSON object per line)."""
-    known = {}
-    for line in path.read_text(encoding="utf-8").splitlines() if path else []:
-        line = line.strip()
-        if line.startswith("{") and '"data"' in line:
-            row = json.loads(line)
-            if "id" in row and "version" in row:
-                known[row["id"]] = row
-    return known
+    rows = json_lines(path) if path else []
+    return {row["id"]: row for row in rows if {"id", "version", "data"} <= row.keys()}
 
 
 def export(vault: Path, known_file: Path | None, out: Path) -> dict:
     """Prepare changed notes and shrunken illustrations under ``out``."""
     from PIL import Image
 
-    writes, uploads, gone = plan_export(read_notes(vault), load_known(known_file))
+    notes = read_notes(vault)
+    writes, uploads, gone = plan_export(notes, load_known(known_file))
     (out / "images").mkdir(parents=True, exist_ok=True)
     (out / "docs").mkdir(exist_ok=True)
-    files = []
-    for sha, ref in uploads.items():
-        target = out / "images" / f"{sha}.webp"
+    files, names = [], {}
+    for number, (sha, ref) in enumerate(uploads.items(), 1):
+        target = out / "images" / f"{number}.webp"
+        names[target.name] = sha
         with Image.open(vault / ref) as image:
             image = image.convert("RGB")
             image.thumbnail((IMAGE_WIDTH, IMAGE_WIDTH * 2))
             image.save(target, "WEBP", quality=82, method=4)
         files.append({"name": target.name, "path": str(target.resolve())})
-    plan = {"writes": writes, "delete": gone, "upload": files}
+    ids = {note["path"]: key for key, note in notes.items()}
+    plan = {"writes": writes, "delete": gone, "upload": files, "names": names, "ids": ids}
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False), encoding="utf-8")
     return plan
 
@@ -240,14 +275,14 @@ def attach(out: Path, uploads_file: Path | None) -> dict:
     """Fill in uploaded asset ids and print the ``db_write_files`` batches."""
     plan = json.loads((out / "plan.json").read_text(encoding="utf-8"))
     ids = json.loads(uploads_file.read_text(encoding="utf-8")) if uploads_file else {}
-    ids = {Path(name).stem: asset for name, asset in ids.items()}
+    ids = {plan["names"][name]: asset for name, asset in ids.items()}
     entries, missing = [], []
-    for key, row in plan["writes"].items():
+    for number, (key, row) in enumerate(plan["writes"].items(), 1):
         for image in row["data"]["images"]:
             image["asset"] = image["asset"] or ids.get(image["sha"], "")
             if not image["asset"]:
                 missing.append(image["ref"])
-        file = (out / "docs" / f"{key}.json").resolve()
+        file = (out / "docs" / f"{number}.json").resolve()
         file.write_text(json.dumps(row["data"], ensure_ascii=False), encoding="utf-8")
         entry = {"op": "set", "path": f"notes/{key}", "file_path": str(file)}
         if row["version"]:
@@ -260,6 +295,14 @@ def attach(out: Path, uploads_file: Path | None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("job")
+    p.add_argument("saved", type=Path)
+    p.add_argument("--id", required=True)
+    p.add_argument("--out", type=Path, required=True)
+    p = sub.add_parser("wait")
+    p.add_argument("sha")
+    p.add_argument("--vault", type=Path, required=True)
+    p.add_argument("--timeout", type=int, default=540)
     p = sub.add_parser("submit")
     p.add_argument("job", type=Path)
     p.add_argument("--vault", type=Path, required=True)
@@ -268,12 +311,17 @@ def main() -> int:
     p.add_argument("--vault", type=Path, required=True)
     p.add_argument("--known", type=Path, help="Saved db_list output; omit for a first import")
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--note", default="", help="Also print this note's document id")
     p = sub.add_parser("attach")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--uploads", type=Path, help='JSON object: {"<file name>": "<opaque_id>"}')
     args = parser.parse_args()
     try:
-        if args.command == "submit":
+        if args.command == "job":
+            result = take_job(args.saved, args.id, args.out)
+        elif args.command == "wait":
+            result = wait(args.vault, args.sha, args.timeout)
+        elif args.command == "submit":
             result = submit(args.vault, args.job, args.timeout)
         elif args.command == "export":
             plan = export(args.vault, args.known, args.out)
@@ -281,6 +329,7 @@ def main() -> int:
                 "changed": [row["data"]["path"] for row in plan["writes"].values()],
                 "delete": plan["delete"],
                 "upload": plan["upload"],
+                "note_id": plan["ids"].get(args.note, ""),
             }
         else:
             result = attach(args.out, args.uploads)

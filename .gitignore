@@ -61,3 +61,6 @@ package.json
 .aws-sam/
 samconfig.toml
 out.png
+
+# ASB Studio relay scratch files
+.studio-work/
