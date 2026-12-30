@@ -29,7 +29,9 @@ When the user (or an incoming Channels message) gives you an AI **concept** or a
      `no_image`, `overwrite` — same meaning as the CLI flags below). Poll with
      `actions_get`/`actions_list` until the run completes, then read the result
      from the vault repo (it is pushed straight to its `main`). Full guide:
-     docs/CLOUD_GENERATION.md.
+     docs/CLOUD_GENERATION.md. Inputs of this workflow are readable in this
+     public repository's Actions logs: if the topic or guidance is personal or
+     confidential, say so and suggest ASB Studio (docs/STUDIO.md) instead.
    - **Local** (Telegram bridge, user's own machine) with `config/settings.toml`
      and `OPENAI_API_KEY` already set up — continue with step 1.
 1. Identify the input: the concept text (e.g. `Transformer`), the URL, or — if the

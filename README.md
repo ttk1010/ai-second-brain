@@ -236,6 +236,9 @@ Which route to use when (Mac required or not, conversational or one-shot, how
 you get the result) is compared in
 [docs/GENERATION_ROUTES.md](docs/GENERATION_ROUTES.md) (Japanese).
 
+- **While talking with Claude (optional):** ASB Studio is a private Claude
+  Artifact: settle the content in conversation, generate, then read and revise in
+  the same page. Setup: [docs/STUDIO.md](docs/STUDIO.md) (Japanese).
 - **Inbox queue:** drop a stub note (a URL or concept) into `00 Inbox/` from
   Obsidian; run `uv run asb-inbox` to turn the queue into notes.
 - **Chat capture (Telegram):** message a bot via
@@ -304,6 +307,7 @@ Design docs are in Japanese; the README is bilingual.
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | The Knowledge Object schema |
 | [docs/GENERATION_ROUTES.md](docs/GENERATION_ROUTES.md) | Choosing a generation route (CLI, Telegram, iOS Shortcut, cloud session) |
 | [docs/DEPLOY_SERVERLESS.md](docs/DEPLOY_SERVERLESS.md) | Deploy the serverless instant-generation endpoint |
+| [docs/STUDIO.md](docs/STUDIO.md) | ASB Studio: setup and how it works |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Development roadmap |
 | [docs/CAPTURED_CONTENT.md](docs/CAPTURED_CONTENT.md) | Capturing login-required articles |
 | [docs/CLOUD_GENERATION.md](docs/CLOUD_GENERATION.md) | Cloud generation via GitHub Actions + Secrets |

@@ -28,7 +28,7 @@ cannot run Python, hold the OpenAI key, or reach GitHub.
 - **Where it runs**: GitHub Actions in the private vault repository
   (`infra/asb-studio.yml` is the reference copy), so requests stay private.
 - **Carrying**: the page stores a job in its database and fires a scheduled task,
-  which wakes one dedicated Claude Code session. The session follows the
+  which starts a Claude Code session. The session follows the
   `asb-studio` skill and only runs `scripts/studio_relay.py`; it never decides
   what a note says and never sees the OpenAI key.
 - **Cost cap**: every request carries `max_images`. `BudgetedImageProvider`
@@ -39,8 +39,8 @@ cannot run Python, hold the OpenAI key, or reach GitHub.
 
 ## Consequences
 
-- One generation involves three hops (session, Actions, copy back), about a
-  minute more than running the CLI.
+- One generation involves three hops (session, Actions, copy back), one or
+  two minutes more than running the CLI, and some of the Claude plan's usage.
 - It depends on Claude-specific features (Artifacts, scheduled tasks). If they
   change, the engine, `asb-job` and all other routes keep working.
 - If the page is not allowed to fire the task, it shows a sentence to paste into

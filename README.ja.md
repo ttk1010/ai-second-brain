@@ -206,6 +206,7 @@ Vault が Git リポジトリなら、`settings.toml` で `auto_commit = true` �
 経路ごとの特徴と使い分け（Mac が必要か、会話できるか、結果をどう受け取るか）は
 [docs/GENERATION_ROUTES.md](docs/GENERATION_ROUTES.md) にまとめています。
 
+- **Claude と話しながら（任意）：** ASB Studio は非公開の Claude Artifact です。会話で中身を詰め、生成し、同じ画面で読んで直せます。手順は [docs/STUDIO.md](docs/STUDIO.md)。
 - **Inbox キュー：** Obsidian から `00 Inbox/` に URL や概念のメモ（スタブ）を置き、`uv run asb-inbox` でまとめてノートにします。
 - **チャット取り込み（Telegram）：** [Claude Code Channels](https://code.claude.com/docs/en/channels) 経由で bot にメッセージを送ると、手元の Claude Code が `asb` を実行して返信します。設定手順は [docs/TELEGRAM_SETUP.md](docs/TELEGRAM_SETUP.md)。
 - **スマホから即時（任意）：** AWS Lambda のエンドポイントが、Mac が起動していなくてもクラウドで生成します。iOS ショートカットから起動できます。手順は [docs/DEPLOY_SERVERLESS.md](docs/DEPLOY_SERVERLESS.md)。
@@ -259,6 +260,7 @@ uv run asb-digest --month 2026-08 --top 5
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Knowledge Object のスキーマ |
 | [docs/GENERATION_ROUTES.md](docs/GENERATION_ROUTES.md) | 生成経路（CLI・Telegram・iOS ショートカット・クラウドセッション）の使い分け |
 | [docs/DEPLOY_SERVERLESS.md](docs/DEPLOY_SERVERLESS.md) | サーバーレス即時生成のデプロイ手順 |
+| [docs/STUDIO.md](docs/STUDIO.md) | ASB Studio（会話から作る Artifact）の準備と仕組み |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | 開発ロードマップ |
 | [docs/CAPTURED_CONTENT.md](docs/CAPTURED_CONTENT.md) | ログイン必須記事の取り込み |
 | [docs/CLOUD_GENERATION.md](docs/CLOUD_GENERATION.md) | クラウド生成（GitHub Actions + Secrets） |

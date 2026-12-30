@@ -23,11 +23,17 @@ the steps, ask nothing, and keep the final reply to one line.
 them, and never change the job's contents (above all `max_images`, which caps
 what the person pays). Submit a job only once: a second `submit` pays again.
 
+To cut waiting, send independent tool calls in the same turn, and read no other
+document than this one.
+
 ## Steps
 
 1. `db_get` `jobs/<id>` with `as_file: true`, then
    `rm -rf .studio-work && mkdir .studio-work && python3 scripts/studio_relay.py job <saved file> --id <id> --out .studio-work/job.json`.
    If `status` is not `queued`, or the job is missing, stop here.
+   In the same turn, check that VAULT works: `git -C /home/user/asb-vault ls-remote origin main`.
+   If it does not, write `status: "failed"`, `message: "vault_not_connected"`,
+   `updatedAt` to the job, and stop. Do not look for another way in.
 2. `db_write` `update` `jobs/<id>`: `{"status": "running", "updatedAt": <now, ms>}`
    (every write to an existing document needs `ifVersion`; each write returns
    the next one).

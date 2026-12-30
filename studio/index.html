@@ -174,7 +174,7 @@ dialog button{position:fixed;top:12px;right:12px;background:#fff;color:#14233d;b
 
 <script type="module">
 {
-const TRIGGER = "trig_0139gZ4r8R72ATuXuX5vWHPz";
+const TRIGGER = "trig_01PckCX2pqvNBExxLuUrF88i";
 const REMOTE = "Claude Code Remote";
 const PRICE = 0.07;               // 1枚あたりの目安（USD）。docs/GENERATION_ROUTES.md と同じ
 const TEXT_MAX = 40000;           // 1つの会話に入れる記事本文の上限（保存できる大きさに収める）
@@ -602,6 +602,7 @@ const retry = async id => {
 const MESSAGES = {
   start_blocked:"裏方を起動する許可がありません。下の文を Claude Code に送ると、同じ依頼を実行できます。",
   start_failed:"裏方を起動できませんでした。もう一度試してください。",
+  vault_not_connected:"裏方が asb-vault につながっていません。スケジュールタスクの設定で、リポジトリに asb-vault と ai-second-brain を追加してください。",
   missing_openai_key:"asb-vault の Secrets に OPENAI_API_KEY がありません。",
 };
 const WARN = {illustration_failed:"本文はできましたが、イラストは作れませんでした。"};
@@ -614,6 +615,7 @@ function jobView(id, j) {
     el("span", {class:j.status === "failed" ? "err" : ""}, stale(j) ? "しばらく返事がありません。止まっているかもしれません。" : text),
     active(j) && !stale(j) && el("div", {class:"bar"}, el("i", {style:`transform:scaleX(${part})`})),
     (MESSAGES[j.message] || (["failed", "unsupported"].includes(j.status) && j.message)) && el("span", {class:"small"}, MESSAGES[j.message] ?? j.message),
+    j.message === "vault_not_connected" && el("a", {href:"https://claude.ai/code/routines/" + TRIGGER, target:"_blank", rel:"noopener"}, "スケジュールタスクの設定を開く"),
     ...(j.warnings ?? []).map(w => el("span", {class:"small"}, WARN[w] ?? w)),
     j.message === "start_blocked" && el("div", {class:"row"}, el("code", {class:"fill", style:"user-select:all"}, command), el("button", {onclick:e => navigator.clipboard.writeText(command).then(() => { e.target.textContent = "コピーしました"; }).catch(() => {})}, "コピー")),
     el("div", {class:"row"},
