@@ -34,7 +34,8 @@ document than this one.
    In the same turn, check that VAULT works: `git -C /home/user/asb-vault ls-remote origin main`.
    If it does not, write `status: "failed"`, `message: "vault_not_connected"`,
    `updatedAt` to the job, and stop. Do not look for another way in.
-2. `db_write` `update` `jobs/<id>`: `{"status": "running", "updatedAt": <now, ms>}`
+2. `db_write` `update` `jobs/<id>`: `{"status": "running", "updatedAt": <now>}`, where
+   `<now>` is always the output of `date +%s%3N`
    (every write to an existing document needs `ifVersion`; each write returns
    the next one).
 3. Kind `sync`: skip to 4 with result `{"status": "done", "note": "", "warnings": []}`.
@@ -59,7 +60,9 @@ document than this one.
    with `db_write` (only if there are 5 or fewer; otherwise leave them and add
    the warning `削除されたノートが多いため、一覧からは消していません`).
 7. `db_write` `update` `jobs/<id>`: the result's `status`, `message`, `warnings`,
-   `images`, plus `noteId` (= `note_id` of step 4) and `updatedAt`.
+   `images`, plus `noteId` (= `note_id` of step 4, or `""`) and `updatedAt`.
+   If a failure `message` is in English, rewrite it as one short Japanese sentence;
+   leave `missing_openai_key` and `vault_not_connected` as they are.
 
 If anything else goes wrong, still do step 7 with `status: "failed"` and a short
 Japanese `message` saying at which step it stopped. Never leave a job `running`.
