@@ -117,6 +117,8 @@ def _parse_pages(value: object, requested: PagesOption) -> list[PageSpec]:
     if not isinstance(value, list):
         return []
 
+    # Never exceed an explicit request: every page is billed.
+    limit = MAX_PAGES if requested == "auto" else min(int(requested), MAX_PAGES)
     specs: list[PageSpec] = []
     for item in value:
         if not isinstance(item, dict):
@@ -133,7 +135,7 @@ def _parse_pages(value: object, requested: PagesOption) -> list[PageSpec]:
                 aspect_ratio=_aspect_ratio(item.get("aspect_ratio")),
             )
         )
-        if len(specs) >= MAX_PAGES:
+        if len(specs) >= limit:
             break
 
     # A single usable page is not a series; fall back to the default one image.

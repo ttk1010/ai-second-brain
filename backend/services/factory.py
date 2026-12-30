@@ -6,7 +6,7 @@ constructed here but reached only through their abstractions inside the pipeline
 """
 
 from backend.config import Settings
-from backend.image import OpenAIImageProvider
+from backend.image import ImageProvider, OpenAIImageProvider
 from backend.llm import OpenAIProvider
 from backend.markdown import MarkdownGenerator
 from backend.models.usage import UsageRecorder
@@ -30,6 +30,7 @@ def build_pipeline(
     *,
     no_image: bool = False,
     usage_recorder: UsageRecorder | None = None,
+    image_provider: ImageProvider | None = None,
 ) -> KnowledgePipeline:
     """Build a KnowledgePipeline from settings.
 
@@ -38,6 +39,8 @@ def build_pipeline(
         no_image: When True, illustrations are not generated (cost saving).
         usage_recorder: Optional callback receiving each API call's token usage
             (Issue #35); used by the measurement script.
+        image_provider: Replaces the default illustration provider (ASB Studio
+            passes one with a per-request cap, ADR 0017).
     """
     provider = OpenAIProvider(model=settings.llm_model, usage_recorder=usage_recorder)
 
@@ -45,7 +48,8 @@ def build_pipeline(
     if not no_image:
         illustration_writer = IllustrationWriter(
             settings.vault_path,
-            OpenAIImageProvider(model=settings.image_model, usage_recorder=usage_recorder),
+            image_provider
+            or OpenAIImageProvider(model=settings.image_model, usage_recorder=usage_recorder),
             image_output_dir=settings.image_output_dir,
             quality=settings.image_quality,
             default_aspect_ratio=settings.default_aspect_ratio,
@@ -67,15 +71,21 @@ def build_pipeline(
     )
 
 
-def build_reviser(settings: Settings, *, no_image: bool = False) -> NoteReviser:
+def build_reviser(
+    settings: Settings, *, no_image: bool = False, image_provider: ImageProvider | None = None
+) -> NoteReviser:
     """Build a NoteReviser from settings (Issue #29).
 
     Args:
         settings: Loaded application settings.
         no_image: When True, the illustration cannot be revised (text sections
             only); saves building the image provider.
+        image_provider: Replaces the default illustration provider.
     """
-    image_provider = None if no_image else OpenAIImageProvider(model=settings.image_model)
+    if no_image:
+        image_provider = None
+    elif image_provider is None:
+        image_provider = OpenAIImageProvider(model=settings.image_model)
     return NoteReviser(
         VaultWriter(settings.vault_path),
         OpenAIProvider(model=settings.llm_model),

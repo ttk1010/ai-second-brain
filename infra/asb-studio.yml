@@ -1,0 +1,79 @@
+name: ASB Studio
+
+# Runs one ASB Studio request with the ai-second-brain engine (ADR 0017).
+# This file lives in the PRIVATE vault repository (.github/workflows/), so what
+# you ask for never shows up in a public Actions log. A request arrives as
+# .studio/job.json on a short-lived branch named claude/asb-job-<id>.
+#
+# Required secret in the vault repository: OPENAI_API_KEY
+
+on:
+  push:
+    branches: ["claude/asb-job-*"]
+    paths: [".studio/job.json"]
+
+permissions:
+  contents: write
+
+env:
+  ENGINE_REPO: https://github.com/ttk1010/ai-second-brain
+  # Used while it exists, then main.
+  ENGINE_BRANCH: claude/relaxed-einstein-xfwwbv
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the request
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .studio
+          path: request
+
+      - name: Check out the vault
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: vault
+
+      - name: Check out the engine
+        run: |
+          git clone -q --depth 1 --branch "$ENGINE_BRANCH" "$ENGINE_REPO" engine 2>/dev/null ||
+            git clone -q --depth 1 "$ENGINE_REPO" engine
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run the request
+        id: run
+        working-directory: engine
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          uv sync -q --no-dev
+          sed "s|^vault_path = .*|vault_path = \"${GITHUB_WORKSPACE}/vault\"|" \
+            config/settings.example.toml > config/settings.toml
+          uv run --no-dev asb-job ../request/.studio/job.json
+
+      # Also after a failure: an Inbox run may have made some notes already.
+      - name: Save to the vault
+        if: always() && steps.run.outcome != 'skipped'
+        working-directory: vault
+        run: |
+          git config user.name "asb-studio"
+          git config user.email "asb-studio@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && { echo "Nothing to save."; exit 0; }
+          git commit -q -m "Update notes from ASB Studio (${GITHUB_REF_NAME#claude/asb-job-})"
+          for i in 1 2 3 4 5; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep $((i * 3))
+          done
+          exit 1
+
+      - name: Remove the request branch
+        if: always()
+        working-directory: vault
+        run: git push -q origin --delete "$GITHUB_REF_NAME" || true

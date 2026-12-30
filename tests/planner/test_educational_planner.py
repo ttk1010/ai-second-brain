@@ -161,3 +161,9 @@ def test_plan_single_usable_page_falls_back_to_single_image() -> None:
     # A "series" of one is not a series; degrade to the default single image.
     plan = EducationalPlanner(MockLLMProvider(_pages_response(1))).plan(_ko(), pages=2)
     assert plan.pages == []
+
+
+def test_plan_never_returns_more_pages_than_requested() -> None:
+    # Every page is billed, so a talkative planner must not add any.
+    plan = EducationalPlanner(MockLLMProvider(_pages_response(4))).plan(_ko(), pages=2)
+    assert len(plan.pages) == 2

@@ -43,8 +43,12 @@ class OpenAIImageProvider(ImageProvider):
         api_key: str | None = None,
         client: "OpenAI | None" = None,
         usage_recorder: UsageRecorder | None = None,
+        max_retries: int | None = None,
     ) -> None:
         self._model = model
+        # None keeps the SDK default. A capped run passes 0: a silent retry after
+        # a timeout could bill a second image.
+        self._max_retries = max_retries
         self._client = client
         self._api_key = api_key
         self._usage_recorder = usage_recorder
@@ -57,7 +61,8 @@ class OpenAIImageProvider(ImageProvider):
                 raise ImageError(
                     "The 'openai' package is required for OpenAIImageProvider."
                 ) from exc
-            self._client = OpenAI(api_key=self._api_key)
+            options = {} if self._max_retries is None else {"max_retries": self._max_retries}
+            self._client = OpenAI(api_key=self._api_key, **options)
         return self._client
 
     def generate(

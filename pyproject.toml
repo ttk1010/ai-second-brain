@@ -34,6 +34,7 @@ asb-link = "backend.linker.cli:main"
 asb-inbox = "backend.inbox.cli:main"
 asb-digest = "backend.digest.cli:main"
 asb-revise = "backend.revise.cli:main"
+asb-job = "backend.studio.cli:main"
 
 [dependency-groups]
 dev = [
