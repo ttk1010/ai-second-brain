@@ -191,7 +191,7 @@ def test_cli_reports_a_result_line(vault, tmp_path, monkeypatch, capsys):
     config = tmp_path / "settings.toml"
     config.write_text(f'vault_path = "{vault}"\n', encoding="utf-8")
     job = tmp_path / "job.json"
-    job.write_text('{"id": "c1", "kind": "generate", "input": "RAG"}', encoding="utf-8")
+    job.write_text('{"id": "c1", "kind": "check"}', encoding="utf-8")
     assert cli.main([str(job), "--config", str(config)]) == 1
     line = capsys.readouterr().out.strip().splitlines()[-1]
     assert line.startswith("ASB_RESULT ")
